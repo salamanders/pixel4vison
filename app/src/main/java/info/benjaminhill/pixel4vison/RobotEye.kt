@@ -47,7 +47,7 @@ class RobotEye(val context: Context) {
 
         try {
             detector = ObjectDetector.createFromOptions(context, options)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             fallbackToCPU()
         }
     }

@@ -82,7 +82,7 @@ fun CameraPreview(
                 val preview = Preview.Builder()
                     .setResolutionSelector(resolutionSelector)
                     .build()
-                preview.setSurfaceProvider(previewView.surfaceProvider)
+                preview.surfaceProvider = previewView.surfaceProvider
 
                 // ImageAnalysis
                 val imageAnalysis = ImageAnalysis.Builder()

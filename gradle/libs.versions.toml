@@ -9,7 +9,7 @@ activityCompose = "1.12.2"
 kotlin = "2.3.0"
 composeBom = "2026.01.00"
 tasksVision = "0.10.15"
-camerax = "1.4.1"
+camerax = "1.5.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
