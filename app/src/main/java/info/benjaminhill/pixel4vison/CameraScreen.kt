@@ -1,5 +1,7 @@
 package info.benjaminhill.pixel4vison
 
+import android.graphics.Paint
+import android.graphics.Rect
 import android.view.ViewGroup
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraSelector
@@ -19,12 +21,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mediapipe.tasks.components.containers.Detection
 import java.util.concurrent.ExecutorService
+import kotlin.math.absoluteValue
 
 @Composable
 fun CameraScreen(
@@ -122,6 +128,23 @@ fun BoundingBoxOverlay(
     detections: List<Detection>,
     sourceSize: android.util.Size
 ) {
+    // Reusing Paint objects to avoid allocation in onDraw
+    val textPaint = remember {
+        Paint().apply {
+            color = android.graphics.Color.WHITE
+            textSize = 40f
+            isAntiAlias = true
+        }
+    }
+
+    val bgPaint = remember {
+        Paint().apply {
+            color = android.graphics.Color.BLACK
+            alpha = 128 // 50% transparent
+            style = Paint.Style.FILL
+        }
+    }
+
     Canvas(modifier = Modifier.fillMaxSize()) {
         // Calculate scale to FIT/FILL
         // We used FILL_CENTER in PreviewView.
@@ -141,6 +164,14 @@ fun BoundingBoxOverlay(
 
         detections.forEach { detection ->
             val box = detection.boundingBox() // RectF
+            val category = detection.categories().firstOrNull()
+            val categoryName = category?.categoryName() ?: "Unknown"
+            val score = category?.score() ?: 0f
+
+            // Generate color from class name
+            val hue = (categoryName.hashCode().absoluteValue % 360).toFloat()
+            val colorInt = android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, 1f))
+            val boxColor = Color(colorInt)
 
             // Map box to screen
             val left = box.left * scale + offsetX
@@ -152,11 +183,35 @@ fun BoundingBoxOverlay(
             val rectOffset = Offset(left, top)
 
             drawRect(
-                color = Color.Green,
+                color = boxColor,
                 topLeft = rectOffset,
                 size = rectSize,
                 style = Stroke(width = 5f)
             )
+
+            // Draw label
+            drawIntoCanvas { canvas ->
+                val label = "$categoryName ${(score * 100).toInt()}%"
+                val bounds = Rect()
+                textPaint.getTextBounds(label, 0, label.length, bounds)
+
+                val textWidth = bounds.width().toFloat()
+                val textHeight = bounds.height().toFloat()
+                val padding = 8f
+
+                // Position: Bottom-Right inside the box
+                val textX = right - textWidth - padding
+                val textY = bottom - padding
+
+                // Background Box
+                val bgLeft = textX - padding
+                val bgTop = textY - textHeight - padding
+                val bgRight = right
+                val bgBottom = bottom
+
+                canvas.nativeCanvas.drawRect(bgLeft, bgTop, bgRight, bgBottom, bgPaint)
+                canvas.nativeCanvas.drawText(label, textX, textY, textPaint)
+            }
         }
     }
 }
