@@ -1,10 +1,10 @@
 https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/float16/latest/efficientdet_lite2.tflite
 
-### 1. The Image Analysis Strategy
+### 1. The Image Analysis Strategy -- DONE
 We do not use ImageCapture (for photos) or VideoCapture. We use ImageAnalysis. This use case
 provides a continuous stream of buffers.
 
-### 2. Resolution Strategy
+### 2. Resolution Strategy -- DONE
 
 The Pixel 4 camera supports 12.2 MP (4032x3024). Processing 12 MP frames for a
 model that expects 320x320 inputs is wasteful. It saturates the memory bus and burns CPU cycles on
