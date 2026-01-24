@@ -1,15 +1,24 @@
 package info.benjaminhill.pixel4vison
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.util.Log
+import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.tasks.components.containers.Detection
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector.ObjectDetectorOptions
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 class RobotEye(val context: Context) {
     private var detector: ObjectDetector? = null
+
+    private val _detections = MutableStateFlow<List<Detection>>(emptyList())
+    val detections = _detections.asStateFlow()
 
     fun initialize() {
         // 1. Configure the accelerator
@@ -27,7 +36,7 @@ class RobotEye(val context: Context) {
             .setScoreThreshold(0.5f)
             .setMaxResults(5)
             .setResultListener { result, _ ->
-                // Your robot logic here
+                _detections.update { result.detections() }
             }
             .setErrorListener { e ->
                 // LineageOS GPU driver crash fallback
@@ -52,9 +61,17 @@ class RobotEye(val context: Context) {
         val options = ObjectDetectorOptions.builder()
             .setBaseOptions(baseOptions)
             .setRunningMode(RunningMode.LIVE_STREAM)
-            .setResultListener { result, _ -> /* logic */ }
+            .setResultListener { result, _ ->
+                _detections.update { result.detections() }
+            }
             .build()
 
         detector = ObjectDetector.createFromOptions(context, options)
+    }
+
+    fun detect(bitmap: Bitmap, timestampMs: Long) {
+        if (detector == null) return
+        val mpImage = BitmapImageBuilder(bitmap).build()
+        detector?.detectAsync(mpImage, timestampMs)
     }
 }
