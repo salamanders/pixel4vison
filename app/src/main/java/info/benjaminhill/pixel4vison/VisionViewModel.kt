@@ -16,6 +16,8 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
     // Executor for the camera analysis
     val backgroundExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
+    private var lastProcessedTimestampMs: Long = 0
+
     init {
         robotEye.initialize()
     }
@@ -30,11 +32,19 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun processImage(imageProxy: ImageProxy) {
-        // Convert to bitmap. This handles YUV to RGB conversion and rotation.
-        val bitmap = imageProxy.toBitmap()
-
         // Use the frame timestamp for MediaPipe
         val timestampMs = imageProxy.imageInfo.timestamp / 1_000_000
+
+        // Limit to ~15 FPS (67ms)
+        if (timestampMs - lastProcessedTimestampMs < 67) {
+            imageProxy.close()
+            return
+        }
+
+        lastProcessedTimestampMs = timestampMs
+
+        // Convert to bitmap. This handles YUV to RGB conversion and rotation.
+        val bitmap = imageProxy.toBitmap()
 
         robotEye.detect(bitmap, timestampMs)
 
