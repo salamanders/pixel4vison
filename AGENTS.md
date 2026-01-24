@@ -1,3 +1,11 @@
+Rules when Developing
+
+1. Don't flood the logcat.  For example, a logging line for every frame is bad.
+2. Respect DRY - Don't Repeat Yourself.  Simple, clean, elegant code is best.
+3. Always try to use the latest version of code, functions, libraries, etc.
+4. Sometimes the latest won't be compatible with the Pixel 4 hardware!
+
+
 https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/float16/latest/efficientdet_lite2.tflite
 
 ### 1. The Image Analysis Strategy -- DONE

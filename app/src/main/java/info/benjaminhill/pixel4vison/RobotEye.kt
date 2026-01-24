@@ -21,6 +21,7 @@ class RobotEye(val context: Context) {
     val detections = _detections.asStateFlow()
 
     fun initialize() {
+        Log.d(TAG, "Initializing detector with GPU delegate")
         // 1. Configure the accelerator
         // on Pixel 4, Delegate.GPU uses the Adreno 640.
         // It is fast and stable for this model.
@@ -40,19 +41,22 @@ class RobotEye(val context: Context) {
             }
             .setErrorListener { e ->
                 // LineageOS GPU driver crash fallback
-                Log.e("RobotEye", "GPU Failed, trying CPU", e)
+                Log.e(TAG, "GPU Failed, trying CPU", e)
                 fallbackToCPU()
             }
             .build()
 
         try {
             detector = ObjectDetector.createFromOptions(context, options)
-        } catch (_: Exception) {
+            Log.w(TAG, "Detector initialized successfully with GPU")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to create detector with GPU", e)
             fallbackToCPU()
         }
     }
 
     private fun fallbackToCPU() {
+        Log.w(TAG, "Falling back to CPU delegate")
         val baseOptions = BaseOptions.builder()
             .setModelAssetPath("efficientdet_lite2.tflite")
             .setDelegate(Delegate.CPU) // reliable fallback
@@ -69,11 +73,19 @@ class RobotEye(val context: Context) {
             .build()
 
         detector = ObjectDetector.createFromOptions(context, options)
+        Log.w(TAG, "Detector initialized successfully with CPU")
     }
 
     fun detect(bitmap: Bitmap, timestampMs: Long) {
-        if (detector == null) return
+        if (detector == null) {
+            Log.w(TAG, "Detect called but detector is null")
+            return
+        }
         val mpImage = BitmapImageBuilder(bitmap).build()
         detector?.detectAsync(mpImage, timestampMs)
+    }
+
+    companion object {
+        const val TAG = "RobotEye"
     }
 }

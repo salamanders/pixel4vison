@@ -2,6 +2,7 @@ package info.benjaminhill.pixel4vison
 
 import android.graphics.Paint
 import android.graphics.Rect
+import android.util.Log
 import android.view.ViewGroup
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraSelector
@@ -15,7 +16,12 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -23,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -80,8 +85,18 @@ fun CameraPreview(
                 val cameraProvider = cameraProviderFuture.get()
 
                 val resolutionSelector = ResolutionSelector.Builder()
-                    .setAspectRatioStrategy(AspectRatioStrategy(AspectRatio.RATIO_4_3, AspectRatioStrategy.FALLBACK_RULE_AUTO))
-                    .setResolutionStrategy(ResolutionStrategy(android.util.Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+                    .setAspectRatioStrategy(
+                        AspectRatioStrategy(
+                            AspectRatio.RATIO_4_3,
+                            AspectRatioStrategy.FALLBACK_RULE_AUTO
+                        )
+                    )
+                    .setResolutionStrategy(
+                        ResolutionStrategy(
+                            android.util.Size(640, 480),
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                        )
+                    )
                     .build()
 
                 // Preview
@@ -99,8 +114,10 @@ fun CameraPreview(
                 // We wrap the analyzer to capture the resolution
                 imageAnalysis.setAnalyzer(backgroundExecutor) { imageProxy ->
                     val rotation = imageProxy.imageInfo.rotationDegrees
-                    val width = if (rotation == 90 || rotation == 270) imageProxy.height else imageProxy.width
-                    val height = if (rotation == 90 || rotation == 270) imageProxy.width else imageProxy.height
+                    val width =
+                        if (rotation == 90 || rotation == 270) imageProxy.height else imageProxy.width
+                    val height =
+                        if (rotation == 90 || rotation == 270) imageProxy.width else imageProxy.height
 
                     onSourceSizeChanged(android.util.Size(width, height))
 
@@ -115,8 +132,8 @@ fun CameraPreview(
                         preview,
                         imageAnalysis
                     )
-                } catch (exc: Exception) {
-                    // Log error
+                } catch (e: Exception) {
+                    Log.e("CameraScreen", "Failed bindToLifecycle", e)
                 }
             }, ContextCompat.getMainExecutor(context))
         }
