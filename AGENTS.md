@@ -10,7 +10,7 @@ The Pixel 4 camera supports 12.2 MP (4032x3024). Processing 12 MP frames for a
 model that expects 320x320 inputs is wasteful. It saturates the memory bus and burns CPU cycles on
 downscaling.
 
-Optimization: We configure the ResolutionSelector to target VGA (640x480) or 720p (1280x720). This
+Optimization: We configure the ResolutionSelector to target VGA (640x480). This
 provides sufficient detail for the crop while drastically reducing memory bandwidth.
 
 ### 3. Latest
