@@ -21,9 +21,21 @@ class RobotEye(val context: Context) {
     val detections = _detections.asStateFlow()
 
     fun initialize() {
+        Log.i("RobotEye", "Initializing RobotEye...")
+
+        // Pessimistic check: Does the model exist?
+        try {
+            context.assets.open("efficientdet_lite2.tflite").use {
+                Log.d("RobotEye", "Model file 'efficientdet_lite2.tflite' found. Size: ${it.available()} bytes")
+            }
+        } catch (e: Exception) {
+            Log.e("RobotEye", "CRITICAL: Model file 'efficientdet_lite2.tflite' NOT FOUND!", e)
+        }
+
         // 1. Configure the accelerator
         // on Pixel 4, Delegate.GPU uses the Adreno 640.
         // It is fast and stable for this model.
+        Log.i("RobotEye", "Configuring options with GPU Delegate...")
         val baseOptions = BaseOptions.builder()
             .setModelAssetPath("efficientdet_lite2.tflite")
             .setDelegate(Delegate.GPU)
@@ -40,19 +52,23 @@ class RobotEye(val context: Context) {
             }
             .setErrorListener { e ->
                 // LineageOS GPU driver crash fallback
-                Log.e("RobotEye", "GPU Failed, trying CPU", e)
+                Log.e("RobotEye", "GPU Async Error: ${e.message}. Trying CPU fallback.", e)
                 fallbackToCPU()
             }
             .build()
 
         try {
+            Log.i("RobotEye", "Creating ObjectDetector with GPU options...")
             detector = ObjectDetector.createFromOptions(context, options)
-        } catch (_: Exception) {
+            Log.i("RobotEye", "GPU ObjectDetector initialized successfully.")
+        } catch (e: Exception) {
+            Log.e("RobotEye", "GPU Initialization Failed immediately: ${e.message}", e)
             fallbackToCPU()
         }
     }
 
     private fun fallbackToCPU() {
+        Log.w("RobotEye", "Attempting Fallback to CPU Delegate...")
         val baseOptions = BaseOptions.builder()
             .setModelAssetPath("efficientdet_lite2.tflite")
             .setDelegate(Delegate.CPU) // reliable fallback
@@ -68,11 +84,19 @@ class RobotEye(val context: Context) {
             }
             .build()
 
-        detector = ObjectDetector.createFromOptions(context, options)
+        try {
+            detector = ObjectDetector.createFromOptions(context, options)
+            Log.i("RobotEye", "CPU ObjectDetector initialized successfully.")
+        } catch (e: Exception) {
+            Log.e("RobotEye", "CRITICAL: CPU ObjectDetector Initialization Failed! Vision system is down.", e)
+        }
     }
 
     fun detect(bitmap: Bitmap, timestampMs: Long) {
-        if (detector == null) return
+        if (detector == null) {
+            Log.e("RobotEye", "detect() called but detector is null! Initialization must have failed.")
+            return
+        }
         val mpImage = BitmapImageBuilder(bitmap).build()
         detector?.detectAsync(mpImage, timestampMs)
     }

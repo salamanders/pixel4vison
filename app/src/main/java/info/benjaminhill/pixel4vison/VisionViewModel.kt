@@ -1,6 +1,7 @@
 package info.benjaminhill.pixel4vison
 
 import android.app.Application
+import android.util.Log
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.lifecycle.AndroidViewModel
@@ -17,8 +18,16 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
     val backgroundExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     private var lastProcessedTimestampMs: Long = 0
+    private var lastHeartbeatTime = System.currentTimeMillis()
+    private var frameCounter = 0L
+    private var totalFramesProcessed = 0L
 
     init {
+        Log.i("VisionViewModel", "VisionViewModel created. Device Info:")
+        Log.i("VisionViewModel", "  MANUFACTURER: ${android.os.Build.MANUFACTURER}")
+        Log.i("VisionViewModel", "  MODEL: ${android.os.Build.MODEL}")
+        Log.i("VisionViewModel", "  SDK_INT: ${android.os.Build.VERSION.SDK_INT}")
+        Log.i("VisionViewModel", "  RELEASE: ${android.os.Build.VERSION.RELEASE}")
         robotEye.initialize()
     }
 
@@ -43,8 +52,27 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
 
         lastProcessedTimestampMs = timestampMs
 
+        // Heartbeat logic
+        frameCounter++
+        totalFramesProcessed++
+        val now = System.currentTimeMillis()
+        val delta = now - lastHeartbeatTime
+        if (delta > 30_000) {
+            val fps = (frameCounter * 1000) / delta.toDouble()
+            Log.i("VisionViewModel", "Heartbeat: Inference running at %.2f FPS. Total frames: %d".format(fps, totalFramesProcessed))
+            lastHeartbeatTime = now
+            frameCounter = 0
+        }
+
         // Convert to bitmap. This handles YUV to RGB conversion and rotation.
-        val bitmap = imageProxy.toBitmap()
+        // Pessimistic wrapping in case bitmap conversion fails on weird hardware
+        val bitmap = try {
+            imageProxy.toBitmap()
+        } catch (e: Exception) {
+            Log.e("VisionViewModel", "Failed to convert ImageProxy to Bitmap!", e)
+            imageProxy.close()
+            return
+        }
 
         robotEye.detect(bitmap, timestampMs)
 

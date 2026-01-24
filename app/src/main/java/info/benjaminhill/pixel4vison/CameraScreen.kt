@@ -2,6 +2,7 @@ package info.benjaminhill.pixel4vison
 
 import android.graphics.Paint
 import android.graphics.Rect
+import android.util.Log
 import android.view.ViewGroup
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraSelector
@@ -44,7 +45,12 @@ fun CameraScreen(
         CameraPreview(
             analyzer = viewModel.analyzer,
             backgroundExecutor = viewModel.backgroundExecutor,
-            onSourceSizeChanged = { size -> sourceSize = size }
+            onSourceSizeChanged = { size ->
+                if (sourceSize != size) {
+                    Log.i("CameraScreen", "Source resolution changed: $size")
+                    sourceSize = size
+                }
+            }
         )
 
         BoundingBoxOverlay(
@@ -75,10 +81,13 @@ fun CameraPreview(
         },
         modifier = Modifier.fillMaxSize(),
         update = { previewView ->
+            Log.i("CameraScreen", "Requesting ProcessCameraProvider...")
             val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
             cameraProviderFuture.addListener({
                 val cameraProvider = cameraProviderFuture.get()
+                Log.i("CameraScreen", "CameraProvider obtained.")
 
+                Log.i("CameraScreen", "Resolution Strategy: RATIO_4_3, 640x480 (CLOSEST_HIGHER_THEN_LOWER)")
                 val resolutionSelector = ResolutionSelector.Builder()
                     .setAspectRatioStrategy(AspectRatioStrategy(AspectRatio.RATIO_4_3, AspectRatioStrategy.FALLBACK_RULE_AUTO))
                     .setResolutionStrategy(ResolutionStrategy(android.util.Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
@@ -108,6 +117,7 @@ fun CameraPreview(
                 }
 
                 try {
+                    Log.i("CameraScreen", "Unbinding all use cases and binding to lifecycle...")
                     cameraProvider.unbindAll()
                     cameraProvider.bindToLifecycle(
                         lifecycleOwner,
@@ -115,8 +125,9 @@ fun CameraPreview(
                         preview,
                         imageAnalysis
                     )
+                    Log.i("CameraScreen", "Camera bound successfully.")
                 } catch (exc: Exception) {
-                    // Log error
+                    Log.e("CameraScreen", "Camera binding failed: ${exc.message}", exc)
                 }
             }, ContextCompat.getMainExecutor(context))
         }
