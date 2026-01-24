@@ -22,7 +22,7 @@ STRATEGY_KEEP_ONLY_LATEST. If the inference engine takes 40ms but the camera del
 
 The Pixel 4's sensor natively outputs YUV_420_888. The EfficientDet model expects RGB.
 
-### 5. Rotation
+### 5. Rotation -- DONE
 
 MediaPipe Integration: We use the MediaImageBuilder (part of MediaPipe) which can ingest the Android
 Image object directly.
@@ -37,7 +37,7 @@ rotation. For robustness, we implement a Bitmap conversion path where we use a t
 to physically rotate the image before inference. This incurs a slight CPU penalty but guarantees the
 model "sees" upright objects.
 
-### 6. Detection Parameters
+### 6. Detection Parameters -- DONE
 Running Mode: RunningMode.LIVE_STREAM. This informs the engine that there is temporal correlation
 between frames (though primarily used for tracking models, it affects pipeline management).
 
@@ -46,6 +46,6 @@ Max Results: 25. This strictly satisfies the user's requirement to get the top 2
 Score Threshold: We set a baseline, e.g., 0.3 (30%), to filter out noise. The API then sorts the
 remaining detections by confidence score (descending) and returns the top 25.
 
-### 7. Skip Frames
+### 7. Skip Frames -- DONE
 We can limit inference to 10-15 FPS by dropping every other frame in the Analyzer. This cuts thermal
 load by 50% with negligible impact on UX.

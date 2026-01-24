@@ -25,7 +25,7 @@ class RobotEye(val context: Context) {
         // on Pixel 4, Delegate.GPU uses the Adreno 640.
         // It is fast and stable for this model.
         val baseOptions = BaseOptions.builder()
-            .setModelAssetPath("efficientdet_lite0.tflite")
+            .setModelAssetPath("efficientdet_lite2.tflite")
             .setDelegate(Delegate.GPU)
             .build()
 
@@ -33,8 +33,8 @@ class RobotEye(val context: Context) {
         val options = ObjectDetectorOptions.builder()
             .setBaseOptions(baseOptions)
             .setRunningMode(RunningMode.LIVE_STREAM)
-            .setScoreThreshold(0.5f)
-            .setMaxResults(5)
+            .setScoreThreshold(0.3f)
+            .setMaxResults(25)
             .setResultListener { result, _ ->
                 _detections.update { result.detections() }
             }
@@ -54,13 +54,15 @@ class RobotEye(val context: Context) {
 
     private fun fallbackToCPU() {
         val baseOptions = BaseOptions.builder()
-            .setModelAssetPath("efficientdet_lite0.tflite")
+            .setModelAssetPath("efficientdet_lite2.tflite")
             .setDelegate(Delegate.CPU) // reliable fallback
             .build()
 
         val options = ObjectDetectorOptions.builder()
             .setBaseOptions(baseOptions)
             .setRunningMode(RunningMode.LIVE_STREAM)
+            .setScoreThreshold(0.3f)
+            .setMaxResults(25)
             .setResultListener { result, _ ->
                 _detections.update { result.detections() }
             }
