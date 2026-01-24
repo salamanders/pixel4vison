@@ -13,12 +13,12 @@ downscaling.
 Optimization: We configure the ResolutionSelector to target VGA (640x480). This
 provides sufficient detail for the crop while drastically reducing memory bandwidth.
 
-### 3. Latest
+### 3. Latest -- DONE
 
 STRATEGY_KEEP_ONLY_LATEST. If the inference engine takes 40ms but the camera delivers frames every
 33ms, we must drop the intermediate frames.
 
-### 4. Format
+### 4. Format -- DONE
 
 The Pixel 4's sensor natively outputs YUV_420_888. The EfficientDet model expects RGB.
 
