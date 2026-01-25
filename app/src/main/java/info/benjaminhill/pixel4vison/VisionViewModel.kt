@@ -5,16 +5,19 @@ import android.util.Log
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.components.containers.Detection
 import com.google.mediapipe.tasks.vision.core.ImageProcessingOptions
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 class VisionViewModel(application: Application) : AndroidViewModel(application) {
 
     private val robotEye = RobotEye(application)
+    private val speaker = Speaker(application)
 
     // Executor for the camera analysis
     val backgroundExecutor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -23,6 +26,15 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         robotEye.initialize()
+        viewModelScope.launch {
+            detections.collect { detectionList ->
+                detectionList.forEach { detection ->
+                    detection.categories().firstOrNull()?.categoryName()?.let { label ->
+                        speaker.greet(label)
+                    }
+                }
+            }
+        }
     }
 
     val detections: StateFlow<List<Detection>> = robotEye.detections
@@ -68,5 +80,6 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
     override fun onCleared() {
         super.onCleared()
         backgroundExecutor.shutdown()
+        speaker.shutdown()
     }
 }
