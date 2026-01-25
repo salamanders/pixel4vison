@@ -1,8 +1,8 @@
 package info.benjaminhill.pixel4vison
 
+import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Rect
-import android.util.Log
+import android.graphics.RectF
 import android.view.ViewGroup
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraSelector
@@ -43,6 +43,7 @@ fun CameraScreen(
 ) {
     val detections by viewModel.detections.collectAsState()
 
+    // Pass the raw buffer size (usually 640x480)
     var sourceSize by remember { mutableStateOf(android.util.Size(1, 1)) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -54,7 +55,8 @@ fun CameraScreen(
 
         BoundingBoxOverlay(
             detections = detections,
-            sourceSize = sourceSize
+            sourceSize = sourceSize,
+            rotationDegrees = 90 // Pixel 4 back camera rotation
         )
     }
 }
@@ -113,14 +115,8 @@ fun CameraPreview(
 
                 // We wrap the analyzer to capture the resolution
                 imageAnalysis.setAnalyzer(backgroundExecutor) { imageProxy ->
-                    val rotation = imageProxy.imageInfo.rotationDegrees
-                    val width =
-                        if (rotation == 90 || rotation == 270) imageProxy.height else imageProxy.width
-                    val height =
-                        if (rotation == 90 || rotation == 270) imageProxy.width else imageProxy.height
-
-                    onSourceSizeChanged(android.util.Size(width, height))
-
+                    // MediaPipe returns coordinates relative to the input buffer (landscape)
+                    onSourceSizeChanged(android.util.Size(imageProxy.width, imageProxy.height))
                     analyzer.analyze(imageProxy)
                 }
 
@@ -132,8 +128,8 @@ fun CameraPreview(
                         preview,
                         imageAnalysis
                     )
-                } catch (e: Exception) {
-                    Log.e("CameraScreen", "Failed bindToLifecycle", e)
+                } catch (exc: Exception) {
+                    // Log error
                 }
             }, ContextCompat.getMainExecutor(context))
         }
@@ -143,7 +139,8 @@ fun CameraPreview(
 @Composable
 fun BoundingBoxOverlay(
     detections: List<Detection>,
-    sourceSize: android.util.Size
+    sourceSize: android.util.Size,
+    rotationDegrees: Int
 ) {
     // Reusing Paint objects to avoid allocation in onDraw
     val textPaint = remember {
@@ -163,71 +160,71 @@ fun BoundingBoxOverlay(
     }
 
     Canvas(modifier = Modifier.fillMaxSize()) {
-        // Calculate scale to FIT/FILL
-        // We used FILL_CENTER in PreviewView.
-
         val viewWidth = size.width
         val viewHeight = size.height
-        val imgWidth = sourceSize.width.toFloat()
-        val imgHeight = sourceSize.height.toFloat()
 
-        val scale = maxOf(viewWidth / imgWidth, viewHeight / imgHeight)
+        // After rotation, width and height are swapped
+        val rotatedWidth =
+            if (rotationDegrees == 90 || rotationDegrees == 270) sourceSize.height else sourceSize.width
+        val rotatedHeight =
+            if (rotationDegrees == 90 || rotationDegrees == 270) sourceSize.width else sourceSize.height
 
-        val scaledWidth = imgWidth * scale
-        val scaledHeight = imgHeight * scale
-
-        val offsetX = (viewWidth - scaledWidth) / 2
-        val offsetY = (viewHeight - scaledHeight) / 2
+        val scale = maxOf(viewWidth / rotatedWidth, viewHeight / rotatedHeight)
+        val offsetX = (viewWidth - rotatedWidth * scale) / 2
+        val offsetY = (viewHeight - rotatedHeight * scale) / 2
 
         detections.forEach { detection ->
-            val box = detection.boundingBox() // RectF
+            val box = detection.boundingBox()
+
+            // 1. Rotate the box relative to its source dimensions
+            val matrix = Matrix()
+            matrix.postTranslate(-sourceSize.width / 2f, -sourceSize.height / 2f)
+            matrix.postRotate(rotationDegrees.toFloat())
+            if (rotationDegrees == 90 || rotationDegrees == 270) {
+                matrix.postTranslate(sourceSize.height / 2f, sourceSize.width / 2f)
+            } else {
+                matrix.postTranslate(sourceSize.width / 2f, sourceSize.height / 2f)
+            }
+
+            val rotatedBox = RectF(box.left, box.top, box.right, box.bottom)
+            matrix.mapRect(rotatedBox)
+
+            // 2. Scale and offset for the UI
+            val left = rotatedBox.left * scale + offsetX
+            val top = rotatedBox.top * scale + offsetY
+            val right = rotatedBox.right * scale + offsetX
+            val bottom = rotatedBox.bottom * scale + offsetY
+
             val category = detection.categories().firstOrNull()
             val categoryName = category?.categoryName() ?: "Unknown"
             val score = category?.score() ?: 0f
-
-            // Generate color from class name
             val hue = (categoryName.hashCode().absoluteValue % 360).toFloat()
-            val colorInt = android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, 1f))
-            val boxColor = Color(colorInt)
-
-            // Map box to screen
-            val left = box.left * scale + offsetX
-            val top = box.top * scale + offsetY
-            val right = box.right * scale + offsetX
-            val bottom = box.bottom * scale + offsetY
-
-            val rectSize = Size(right - left, bottom - top)
-            val rectOffset = Offset(left, top)
+            val boxColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, 1f)))
 
             drawRect(
                 color = boxColor,
-                topLeft = rectOffset,
-                size = rectSize,
+                topLeft = Offset(left, top),
+                size = Size(right - left, bottom - top),
                 style = Stroke(width = 5f)
             )
 
-            // Draw label
             drawIntoCanvas { canvas ->
                 val label = "$categoryName ${(score * 100).toInt()}%"
-                val bounds = Rect()
+                val bounds = android.graphics.Rect()
                 textPaint.getTextBounds(label, 0, label.length, bounds)
-
-                val textWidth = bounds.width().toFloat()
-                val textHeight = bounds.height().toFloat()
-                val padding = 8f
-
-                // Position: Bottom-Right inside the box
-                val textX = right - textWidth - padding
-                val textY = bottom - padding
-
-                // Background Box
-                val bgLeft = textX - padding
-                val bgTop = textY - textHeight - padding
-                val bgRight = right
-                val bgBottom = bottom
-
-                canvas.nativeCanvas.drawRect(bgLeft, bgTop, bgRight, bgBottom, bgPaint)
-                canvas.nativeCanvas.drawText(label, textX, textY, textPaint)
+                canvas.nativeCanvas.drawRect(
+                    left,
+                    top,
+                    left + bounds.width() + 16f,
+                    top + bounds.height() + 16f,
+                    bgPaint
+                )
+                canvas.nativeCanvas.drawText(
+                    label,
+                    left + 8f,
+                    top + bounds.height() + 8f,
+                    textPaint
+                )
             }
         }
     }

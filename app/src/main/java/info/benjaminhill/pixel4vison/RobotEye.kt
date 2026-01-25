@@ -1,12 +1,12 @@
 package info.benjaminhill.pixel4vison
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.util.Log
-import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.framework.image.MPImage
 import com.google.mediapipe.tasks.components.containers.Detection
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.core.Delegate
+import com.google.mediapipe.tasks.vision.core.ImageProcessingOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector.ObjectDetectorOptions
@@ -76,13 +76,16 @@ class RobotEye(val context: Context) {
         Log.w(TAG, "Detector initialized successfully with CPU")
     }
 
-    fun detect(bitmap: Bitmap, timestampMs: Long) {
+    fun detect(
+        mpImage: MPImage,
+        timestampMs: Long,
+        imageProcessingOptions: ImageProcessingOptions
+    ) {
         if (detector == null) {
             Log.w(TAG, "Detect called but detector is null")
             return
         }
-        val mpImage = BitmapImageBuilder(bitmap).build()
-        detector?.detectAsync(mpImage, timestampMs)
+        detector?.detectAsync(mpImage, imageProcessingOptions, timestampMs)
     }
 
     companion object {

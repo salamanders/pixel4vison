@@ -1,10 +1,13 @@
 package info.benjaminhill.pixel4vison
 
 import android.app.Application
+import android.util.Log
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.lifecycle.AndroidViewModel
+import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.components.containers.Detection
+import com.google.mediapipe.tasks.vision.core.ImageProcessingOptions
 import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -43,10 +46,20 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
 
         lastProcessedTimestampMs = timestampMs
 
-        // Convert to bitmap. This handles YUV to RGB conversion and rotation.
+        // 1. Convert to bitmap. This handles YUV to RGB conversion efficiently.
+        // NOTE: toBitmap() does NOT rotate the image; it preserves sensor orientation.
         val bitmap = imageProxy.toBitmap()
 
-        robotEye.detect(bitmap, timestampMs)
+        // 2. Create MPImage from the bitmap
+        val mpImage = BitmapImageBuilder(bitmap).build()
+
+        // 3. Pass rotation via ImageProcessingOptions so MediaPipe rotates internally.
+        // This ensures detections are relative to the "upright" image.
+        val imageProcessingOptions = ImageProcessingOptions.builder()
+            .setRotationDegrees(imageProxy.imageInfo.rotationDegrees)
+            .build()
+
+        robotEye.detect(mpImage, timestampMs, imageProcessingOptions)
 
         // Close the image to allow the camera to produce the next frame
         imageProxy.close()

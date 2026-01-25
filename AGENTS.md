@@ -1,14 +1,15 @@
 Rules when Developing
 
-1. Don't flood the logcat.  For example, a logging line for every frame is bad.
-2. Respect DRY - Don't Repeat Yourself.  Simple, clean, elegant code is best.
+1. Don't flood the logcat. For example, a logging line for every frame is bad. Use throttled
+   logging, maybe every 5 seconds.
+2. Respect DRY - Don't Repeat Yourself. Simple, clean, elegant code is best.
 3. Always try to use the latest version of code, functions, libraries, etc.
 4. Sometimes the latest won't be compatible with the Pixel 4 hardware!
-
 
 https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/float16/latest/efficientdet_lite2.tflite
 
 ### 1. The Image Analysis Strategy -- DONE
+
 We do not use ImageCapture (for photos) or VideoCapture. We use ImageAnalysis. This use case
 provides a continuous stream of buffers.
 
@@ -46,6 +47,7 @@ to physically rotate the image before inference. This incurs a slight CPU penalt
 model "sees" upright objects.
 
 ### 6. Detection Parameters -- DONE
+
 Running Mode: RunningMode.LIVE_STREAM. This informs the engine that there is temporal correlation
 between frames (though primarily used for tracking models, it affects pipeline management).
 
@@ -55,5 +57,6 @@ Score Threshold: We set a baseline, e.g., 0.3 (30%), to filter out noise. The AP
 remaining detections by confidence score (descending) and returns the top 25.
 
 ### 7. Skip Frames -- DONE
+
 We can limit inference to 10-15 FPS by dropping every other frame in the Analyzer. This cuts thermal
 load by 50% with negligible impact on UX.
