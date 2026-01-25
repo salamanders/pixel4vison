@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.components.containers.Detection
 import com.google.mediapipe.tasks.vision.core.ImageProcessingOptions
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.ExecutorService
@@ -24,14 +25,29 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
 
     private var lastProcessedTimestampMs: Long = 0
 
+    private val objectTracker = ObjectTracker()
+    private val _trackedObjects = MutableStateFlow<List<TrackedObject>>(emptyList())
+    val trackedObjects: StateFlow<List<TrackedObject>> = _trackedObjects
+
     init {
         robotEye.initialize()
         viewModelScope.launch {
-            detections.collect { detectionList ->
-                detectionList.forEach { detection ->
-                    detection.categories().firstOrNull()?.categoryName()?.let { label ->
-                        speaker.greet(label)
-                    }
+            robotEye.detections.collect { detectionList ->
+                val simpleDetections = detectionList.map { detection ->
+                    val box = detection.boundingBox()
+                    val category = detection.categories().firstOrNull()
+                    SimpleDetection(
+                        label = category?.categoryName() ?: "Unknown",
+                        score = category?.score() ?: 0f,
+                        rect = SimpleRect(box.left, box.top, box.right, box.bottom)
+                    )
+                }
+
+                val tracks = objectTracker.process(simpleDetections, System.currentTimeMillis())
+                _trackedObjects.value = tracks
+
+                tracks.filter { it.staleness == 0 }.forEach { track ->
+                    speaker.greet(track.label)
                 }
             }
         }

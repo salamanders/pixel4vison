@@ -41,7 +41,7 @@ import kotlin.math.absoluteValue
 fun CameraScreen(
     viewModel: VisionViewModel
 ) {
-    val detections by viewModel.detections.collectAsState()
+    val trackedObjects by viewModel.trackedObjects.collectAsState()
 
     // Pass the raw buffer size (usually 640x480)
     var sourceSize by remember { mutableStateOf(android.util.Size(1, 1)) }
@@ -54,7 +54,7 @@ fun CameraScreen(
         )
 
         BoundingBoxOverlay(
-            detections = detections,
+            trackedObjects = trackedObjects,
             sourceSize = sourceSize,
             rotationDegrees = 90 // Pixel 4 back camera rotation
         )
@@ -138,7 +138,7 @@ fun CameraPreview(
 
 @Composable
 fun BoundingBoxOverlay(
-    detections: List<Detection>,
+    trackedObjects: List<TrackedObject>,
     sourceSize: android.util.Size,
     rotationDegrees: Int
 ) {
@@ -173,8 +173,11 @@ fun BoundingBoxOverlay(
         val offsetX = (viewWidth - rotatedWidth * scale) / 2
         val offsetY = (viewHeight - rotatedHeight * scale) / 2
 
-        detections.forEach { detection ->
-            val box = detection.boundingBox()
+        trackedObjects.forEach { track ->
+            val alphaFactor = 1f - (track.staleness * 0.1f)
+            if (alphaFactor <= 0f) return@forEach
+
+            val box = track.rect
 
             // 1. Rotate the box relative to its source dimensions
             val matrix = Matrix()
@@ -195,11 +198,10 @@ fun BoundingBoxOverlay(
             val right = rotatedBox.right * scale + offsetX
             val bottom = rotatedBox.bottom * scale + offsetY
 
-            val category = detection.categories().firstOrNull()
-            val categoryName = category?.categoryName() ?: "Unknown"
-            val score = category?.score() ?: 0f
+            val categoryName = track.label
+            val score = track.score
             val hue = (categoryName.hashCode().absoluteValue % 360).toFloat()
-            val boxColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, 1f)))
+            val boxColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, 1f))).copy(alpha = alphaFactor)
 
             drawRect(
                 color = boxColor,
@@ -207,6 +209,10 @@ fun BoundingBoxOverlay(
                 size = Size(right - left, bottom - top),
                 style = Stroke(width = 5f)
             )
+
+            // Update Paint alpha for this iteration
+            textPaint.alpha = (255 * alphaFactor).toInt()
+            bgPaint.alpha = (128 * alphaFactor).toInt()
 
             drawIntoCanvas { canvas ->
                 val label = "$categoryName ${(score * 100).toInt()}%"
