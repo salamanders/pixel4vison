@@ -10,6 +10,7 @@ import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.components.containers.Detection
 import com.google.mediapipe.tasks.vision.core.ImageProcessingOptions
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.ExecutorService
@@ -53,7 +54,8 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    val detections: StateFlow<List<Detection>> = robotEye.detections
+    // Updated to SharedFlow to match RobotEye's emission type
+    val detections: SharedFlow<List<Detection>> = robotEye.detections
 
     /**
      * Analyzer that converts the camera frame to a Bitmap and passes it to RobotEye.
