@@ -10,15 +10,22 @@ import com.google.mediapipe.tasks.vision.core.ImageProcessingOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector.ObjectDetectorOptions
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 class RobotEye(val context: Context) {
     private var detector: ObjectDetector? = null
 
-    private val _detections = MutableStateFlow<List<Detection>>(emptyList())
-    val detections = _detections.asStateFlow()
+    // SharedFlow allows emitting duplicated values (e.g. repeated empty lists when nothing is found)
+    // which is necessary to drive the ObjectTracker staleness logic.
+    private val _detections = MutableSharedFlow<List<Detection>>(
+        replay = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    ).apply {
+        tryEmit(emptyList())
+    }
+    val detections = _detections.asSharedFlow()
 
     fun initialize() {
         Log.d(TAG, "Initializing detector with GPU delegate")
@@ -37,7 +44,7 @@ class RobotEye(val context: Context) {
             .setScoreThreshold(0.3f)
             .setMaxResults(25)
             .setResultListener { result, _ ->
-                _detections.update { result.detections() }
+                _detections.tryEmit(result.detections())
             }
             .setErrorListener { e ->
                 // LineageOS GPU driver crash fallback
@@ -68,7 +75,7 @@ class RobotEye(val context: Context) {
             .setScoreThreshold(0.3f)
             .setMaxResults(25)
             .setResultListener { result, _ ->
-                _detections.update { result.detections() }
+                _detections.tryEmit(result.detections())
             }
             .build()
 
