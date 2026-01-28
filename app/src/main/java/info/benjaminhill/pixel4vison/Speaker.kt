@@ -5,13 +5,16 @@ import android.speech.tts.TextToSpeech
 import android.util.Log
 import java.util.Locale
 
+/**
+ * Handles Text-To-Speech output.
+ * Manages initialization, queuing, and cooldowns to prevent spamming.
+ */
 class Speaker(context: Context) : TextToSpeech.OnInitListener {
     private val tts: TextToSpeech = TextToSpeech(context, this)
     private var isReady = false
 
     // Keep track of what we last said and when, to prevent spamming
     private val lastSpokenTimes = mutableMapOf<String, Long>()
-    private val COOLDOWN_MS = 10_000L // Don't greet the same object for 10 seconds
 
     private val generator = GreetingGenerator()
 
@@ -25,13 +28,18 @@ class Speaker(context: Context) : TextToSpeech.OnInitListener {
         }
     }
 
+    /**
+     * Queues a greeting for the detected object if cooldown has passed.
+     *
+     * @param label The label of the object to greet.
+     */
     fun greet(label: String) {
         if (!isReady) return
 
         val now = System.currentTimeMillis()
         val lastSpoken = lastSpokenTimes.getOrDefault(label, 0L)
 
-        if (now - lastSpoken > COOLDOWN_MS) {
+        if (now - lastSpoken > VisionConfig.SPEAKER_COOLDOWN_MS) {
             val text = generator.getGreeting(label)
             Log.d("Speaker", "Speaking: $text")
 
@@ -49,6 +57,10 @@ class Speaker(context: Context) : TextToSpeech.OnInitListener {
     }
 }
 
+/**
+ * Generates varied and context-aware greetings.
+ * Supports "living" vs "general" objects and template substitution.
+ */
 class GreetingGenerator {
     private val adjectives = listOf(
         "nice", "good", "excellent", "interesting", "splendid",
@@ -119,6 +131,12 @@ class GreetingGenerator {
         "I am pleased to see a {adj} {label}"
     )
 
+    /**
+     * Generates a greeting string for the given label.
+     *
+     * @param label The object label (e.g., "person", "chair").
+     * @return A formatted greeting string.
+     */
     fun getGreeting(label: String): String {
         val isLiving = livingLabels.contains(label.lowercase())
 

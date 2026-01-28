@@ -31,9 +31,20 @@ data class TrackedObject(
     var lastSeenTimestamp: Long
 )
 
+/**
+ * Tracks objects across frames to provide stability and persistence.
+ * Matches new detections to existing tracks using IoU and label matching.
+ */
 class ObjectTracker {
     private val trackedObjects = mutableListOf<TrackedObject>()
 
+    /**
+     * Updates the list of tracked objects with new detections.
+     *
+     * @param detections List of new detections from the current frame.
+     * @param timestampMs Current frame timestamp.
+     * @return Updated list of tracked objects.
+     */
     fun process(detections: List<SimpleDetection>, timestampMs: Long): List<TrackedObject> {
         // Prepare a set of matched track IDs to know which ones were updated
         val matchedTrackIds = mutableSetOf<String>()
@@ -56,7 +67,7 @@ class ObjectTracker {
                 if (track.label != label) continue
 
                 val iou = calculateIoU(track.rect, box)
-                if (iou > IOU_THRESHOLD && iou > bestIoU) {
+                if (iou > VisionConfig.IOU_THRESHOLD && iou > bestIoU) {
                     bestIoU = iou
                     bestMatch = track
                 }
@@ -89,7 +100,7 @@ class ObjectTracker {
             val track = iterator.next()
             if (!matchedTrackIds.contains(track.id)) {
                 track.staleness++
-                if (track.staleness > MAX_STALENESS) {
+                if (track.staleness > VisionConfig.MAX_STALENESS) {
                     iterator.remove()
                 }
             }
@@ -100,28 +111,23 @@ class ObjectTracker {
     }
 
     // Made internal for testing if needed, or just private
-    private fun calculateIoU(a: SimpleRect, b: SimpleRect): Float {
-        val intersectionLeft = max(a.left, b.left)
-        val intersectionTop = max(a.top, b.top)
-        val intersectionRight = min(a.right, b.right)
-        val intersectionBottom = min(a.bottom, b.bottom)
+    private fun calculateIoU(rect1: SimpleRect, rect2: SimpleRect): Float {
+        val intersectionLeft = max(rect1.left, rect2.left)
+        val intersectionTop = max(rect1.top, rect2.top)
+        val intersectionRight = min(rect1.right, rect2.right)
+        val intersectionBottom = min(rect1.bottom, rect2.bottom)
 
         if (intersectionRight < intersectionLeft || intersectionBottom < intersectionTop) {
             return 0f
         }
 
         val intersectionArea = (intersectionRight - intersectionLeft) * (intersectionBottom - intersectionTop)
-        val areaA = (a.right - a.left) * (a.bottom - a.top)
-        val areaB = (b.right - b.left) * (b.bottom - b.top)
+        val area1 = (rect1.right - rect1.left) * (rect1.bottom - rect1.top)
+        val area2 = (rect2.right - rect2.left) * (rect2.bottom - rect2.top)
 
-        val unionArea = areaA + areaB - intersectionArea
+        val unionArea = area1 + area2 - intersectionArea
         if (unionArea <= 0) return 0f // Should not happen for non-empty rects
 
         return intersectionArea / unionArea
-    }
-
-    companion object {
-        const val MAX_STALENESS = 10
-        const val IOU_THRESHOLD = 0.5f
     }
 }
