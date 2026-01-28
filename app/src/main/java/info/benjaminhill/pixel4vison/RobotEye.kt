@@ -14,6 +14,11 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
+/**
+ * Wraps the MediaPipe ObjectDetector.
+ * Handles initialization with GPU acceleration and fallback to CPU.
+ * Emits detections via SharedFlow.
+ */
 class RobotEye(val context: Context) {
     private var detector: ObjectDetector? = null
 
@@ -27,13 +32,17 @@ class RobotEye(val context: Context) {
     }
     val detections = _detections.asSharedFlow()
 
+    /**
+     * Initializes the object detector.
+     * Attempts to use GPU delegate first, falls back to CPU on failure.
+     */
     fun initialize() {
         Log.d(TAG, "Initializing detector with GPU delegate")
         // 1. Configure the accelerator
         // on Pixel 4, Delegate.GPU uses the Adreno 640.
         // It is fast and stable for this model.
         val baseOptions = BaseOptions.builder()
-            .setModelAssetPath("efficientdet_lite2.tflite")
+            .setModelAssetPath(VisionConfig.MODEL_ASSET_PATH)
             .setDelegate(Delegate.GPU)
             .build()
 
@@ -41,8 +50,8 @@ class RobotEye(val context: Context) {
         val options = ObjectDetectorOptions.builder()
             .setBaseOptions(baseOptions)
             .setRunningMode(RunningMode.LIVE_STREAM)
-            .setScoreThreshold(0.3f)
-            .setMaxResults(25)
+            .setScoreThreshold(VisionConfig.SCORE_THRESHOLD)
+            .setMaxResults(VisionConfig.MAX_RESULTS)
             .setResultListener { result, _ ->
                 _detections.tryEmit(result.detections())
             }
@@ -65,15 +74,15 @@ class RobotEye(val context: Context) {
     private fun fallbackToCPU() {
         Log.w(TAG, "Falling back to CPU delegate")
         val baseOptions = BaseOptions.builder()
-            .setModelAssetPath("efficientdet_lite2.tflite")
+            .setModelAssetPath(VisionConfig.MODEL_ASSET_PATH)
             .setDelegate(Delegate.CPU) // reliable fallback
             .build()
 
         val options = ObjectDetectorOptions.builder()
             .setBaseOptions(baseOptions)
             .setRunningMode(RunningMode.LIVE_STREAM)
-            .setScoreThreshold(0.3f)
-            .setMaxResults(25)
+            .setScoreThreshold(VisionConfig.SCORE_THRESHOLD)
+            .setMaxResults(VisionConfig.MAX_RESULTS)
             .setResultListener { result, _ ->
                 _detections.tryEmit(result.detections())
             }
@@ -83,6 +92,13 @@ class RobotEye(val context: Context) {
         Log.w(TAG, "Detector initialized successfully with CPU")
     }
 
+    /**
+     * Performs object detection on the provided image.
+     *
+     * @param mpImage The MediaPipe Image object.
+     * @param timestampMs The timestamp of the frame in milliseconds.
+     * @param imageProcessingOptions Options including image rotation.
+     */
     fun detect(
         mpImage: MPImage,
         timestampMs: Long,

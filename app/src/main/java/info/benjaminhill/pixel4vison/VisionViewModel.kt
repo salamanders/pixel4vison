@@ -16,6 +16,11 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
+/**
+ * ViewModel for the Vision application.
+ * Manages the camera analysis, object detection, and tracking pipeline.
+ * Exposes tracked objects to the UI.
+ */
 class VisionViewModel(application: Application) : AndroidViewModel(application) {
 
     private val robotEye = RobotEye(application)
@@ -64,12 +69,19 @@ class VisionViewModel(application: Application) : AndroidViewModel(application) 
         processImage(imageProxy)
     }
 
+    /**
+     * Processes a single camera frame.
+     * Converts to Bitmap, handles rotation, and passes to detector.
+     * Enforces frame rate limiting to save resources.
+     *
+     * @param imageProxy The camera frame to process.
+     */
     private fun processImage(imageProxy: ImageProxy) {
         // Use the frame timestamp for MediaPipe
         val timestampMs = imageProxy.imageInfo.timestamp / 1_000_000
 
         // Limit to ~15 FPS (67ms)
-        if (timestampMs - lastProcessedTimestampMs < 67) {
+        if (timestampMs - lastProcessedTimestampMs < VisionConfig.MIN_FRAME_INTERVAL_MS) {
             imageProxy.close()
             return
         }
